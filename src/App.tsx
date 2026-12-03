@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import Figure from "./Figure";
+import Weather from "./Weather";
 import { bottomTips, comboTips, topTips, traitLabels } from "./advice";
 import type { Tip } from "./advice";
 import { defaultBody, defaultBottom, defaultTop, loadBodies, loadCloset, loadCurrent, saveBodies, saveCloset, saveCurrent } from "./storage";
@@ -228,6 +229,7 @@ export default function App() {
           {tab === "closet" && (
             <>
               <h2>내 옷장</h2>
+              <Weather closet={closet} onWear={(items) => items.forEach(wear)} />
               {closet.length === 0 && <p className="empty">아직 저장한 옷이 없어요. ② 입혀보기에서 옷을 만들고 [옷장에 저장]을 눌러 보세요.</p>}
               {(["top", "bottom"] as const).map((kind) => {
                 const items = closet.filter((c) => c.kind === kind);
