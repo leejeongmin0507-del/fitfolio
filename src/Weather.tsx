@@ -1,6 +1,6 @@
 // 오늘 날씨(Open-Meteo 공개 API)를 불러와 옷장에서 코디를 추천하는 카드
 import { useEffect, useState } from "react";
-import type { Bottom, Garment, Top } from "./types";
+import type { Bottom, Garment, Outer, Top } from "./types";
 
 // 도시 이름과 좌표 (배열로 관리)
 const CITIES = [
@@ -37,8 +37,8 @@ function weatherLabel(code: number): string {
 
 // 체감 기준 기온(낮 최고와 아침 최저의 중간)으로 옷 두께·소매를 정한다
 function guide(t: number) {
-  if (t >= 23) return { text: "얇은 반팔이나 민소매가 좋아요", thickness: "thin", sleeves: ["none", "short"], warmBottom: false };
-  if (t >= 17) return { text: "얇은 긴팔이나 7부 소매가 좋아요", thickness: "thin", sleeves: ["three", "long", "short"], warmBottom: false };
+  if (t >= 23) return { text: "얇은 반소매나 민소매가 좋아요", thickness: "thin", sleeves: ["none", "short", "capShort", "longShort"], warmBottom: false };
+  if (t >= 17) return { text: "얇은 긴팔이나 7부 소매가 좋아요", thickness: "thin", sleeves: ["three", "long", "longShort", "short"], warmBottom: false };
   if (t >= 10) return { text: "보통 두께의 긴팔이 좋아요", thickness: "medium", sleeves: ["long", "three"], warmBottom: true };
   return { text: "두꺼운 긴팔과 긴 하의가 필요해요", thickness: "thick", sleeves: ["long"], warmBottom: true };
 }
@@ -69,6 +69,14 @@ function pickBottom(bottoms: Bottom[], g: ReturnType<typeof guide>, rain: number
     return s;
   };
   return [...bottoms].sort((a, b) => score(b) - score(a))[0];
+}
+
+// 추울수록 두꺼운 아우터를 고른다
+function pickOuter(outers: Outer[], t: number): Outer | undefined {
+  if (t >= 20) return undefined;
+  const warmth: Record<Outer["outerKind"], number> = { padding: 5, longPadding: 6, hoodZip: 1, windbreaker: 1, jersey: 1, singleCoat: 4, doubleCoat: 4, trench: 2, halfCoat: 3, leather: 2, stadium: 3, blazer: 1, cardigan: 1, denimJacket: 1, fleece: 3 };
+  const need = t < 0 ? 6 : t < 5 ? 5 : t < 10 ? 4 : t < 14 ? 2.5 : 1;
+  return [...outers].sort((a, b) => Math.abs(warmth[a.outerKind] - need) - Math.abs(warmth[b.outerKind] - need))[0];
 }
 
 export default function Weather({ closet, onWear }: { closet: Garment[]; onWear: (items: Garment[]) => void }) {
@@ -124,6 +132,7 @@ export default function Weather({ closet, onWear }: { closet: Garment[]; onWear:
   const g = data ? guide((data.max + data.min) / 2) : null;
   const top = g ? pickTop(tops, g) : undefined;
   const bottom = g && data ? pickBottom(bottoms, g, data.rain) : undefined;
+  const outer = data ? pickOuter(closet.filter((x): x is Outer => x.kind === "outer"), (data.max + data.min) / 2) : undefined;
 
   return (
     <div className="weather">
@@ -147,10 +156,10 @@ export default function Weather({ closet, onWear }: { closet: Garment[]; onWear:
             </small>
           </p>
           <p className="guide">👉 오늘은 {g.text}.{data.rain >= 60 ? " 비 소식이 있으니 긴 와이드 바지는 피하세요." : ""}</p>
-          {top || bottom ? (
+          {top || bottom || outer ? (
             <div className="pick">
-              <span>추천: {[top?.name, bottom?.name].filter(Boolean).join(" + ")}</span>
-              <button className="primary" onClick={() => onWear([top, bottom].filter((x): x is Top | Bottom => !!x))}>
+              <span>추천: {[top?.name, bottom?.name, outer?.name].filter(Boolean).join(" + ")}</span>
+              <button className="primary" onClick={() => onWear([top, bottom, outer].filter((x): x is Top | Bottom | Outer => !!x))}>
                 이 코디 입혀보기
               </button>
             </div>
